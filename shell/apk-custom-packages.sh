@@ -36,7 +36,7 @@ CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-mosdns luci-i18n-mosdns-zh-cn"
 # 仓库内代理相关apk
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-nikki-zh-cn"
 # 5.5 追加：官方源包（adguardhome 走官方 feed；honk 走 daeuniverse，本行只登记以便核对）
-CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-adguardhome adguardhome honk luci-app-honk luci-i18n-daeuniverse-zh-cn"
+CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-adguardhome adguardhome"
 #luci-app-openvpn-server 配置文件存在bug 因此请勿集成 避免报错 但你可以集成luci-i18n-openvpn-zh-cn
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-openvpn-zh-cn"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-dae-zh-cn"
