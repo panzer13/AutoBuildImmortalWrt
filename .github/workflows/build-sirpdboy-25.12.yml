@@ -1,0 +1,73 @@
+name: build-sirpdboy-25.12
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Download and verify SDK
+        run: |
+          set -e
+          curl -fL --retry 3 -o sdk.tar.zst \
+            https://downloads.immortalwrt.org/releases/25.12.2/targets/x86/64/immortalwrt-sdk-25.12.2-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+          echo "4d4631f134c2f27215a91aa7ef5bf9a01ea96c2450d3b8a5c38048c32462ac60  sdk.tar.zst" | sha256sum -c -
+          tar --zstd -xf sdk.tar.zst
+          ls -d immortalwrt-sdk-*
+
+      - name: Clone pinned packages
+        run: |
+          set -e
+          SDK=$(ls -d immortalwrt-sdk-*)
+          cd "$SDK"
+          mkdir -p package/sirpdboy
+          git clone --quiet https://github.com/sirpdboy/luci-app-watchdog package/sirpdboy/watchdog-src
+          git -C package/sirpdboy/watchdog-src checkout -q 4c0ad625c7385c20e53aca9bcb78fa4ba518991c
+          git clone --quiet https://github.com/sirpdboy/luci-theme-kucat package/sirpdboy/luci-theme-kucat
+          git -C package/sirpdboy/luci-theme-kucat checkout -q 1c8e7f7c1052552f4fac09d60e5adc07ed33bfa3
+          git clone --quiet https://github.com/sirpdboy/luci-app-advancedplus package/sirpdboy/luci-app-advancedplus
+          git -C package/sirpdboy/luci-app-advancedplus checkout -q aba81aa40e0f9aa1f1c5a69ee66a7a943a5f6384
+          git clone --quiet https://github.com/sirpdboy/luci-app-netwizard package/sirpdboy/netwizard-src
+          git -C package/sirpdboy/netwizard-src checkout -q 7867a28e711269889ca1c999a0ce844c3adb45a0
+
+      - name: Feeds
+        run: |
+          set -e
+          SDK=$(ls -d immortalwrt-sdk-*)
+          cd "$SDK"
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Configure and build
+        run: |
+          set -e
+          SDK=$(ls -d immortalwrt-sdk-*)
+          cd "$SDK"
+          {
+            echo "CONFIG_PACKAGE_luci-app-watchdog=m"
+            echo "CONFIG_PACKAGE_watchdog=m"
+            echo "CONFIG_PACKAGE_luci-theme-kucat=m"
+            echo "CONFIG_PACKAGE_luci-app-advancedplus=m"
+            echo "CONFIG_PACKAGE_luci-app-netwizard=m"
+          } >> .config
+          make defconfig
+          for p in \
+            package/sirpdboy/watchdog-src/luci-app-watchdog \
+            package/sirpdboy/watchdog-src/watchdog \
+            package/sirpdboy/luci-theme-kucat \
+            package/sirpdboy/luci-app-advancedplus \
+            package/sirpdboy/netwizard-src/luci-app-netwizard; do
+            echo "=== build $p ==="
+            make "$p/compile" V=s || { echo "BUILD_FAILED $p"; exit 1; }
+          done
+          echo "=== artifacts ==="
+          find bin -name "*.apk" -print
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: sirpdboy-apks
+          path: immortalwrt-sdk-*/bin/packages/**/*.apk
+          if-no-files-found: error
